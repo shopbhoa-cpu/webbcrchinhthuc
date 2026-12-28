@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCR Bhoazz1</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0a0a0a;--paper:#fff;--line:#d9d9d9;--P:#1463d9;--B:#d6242c;--T:#12934a}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Be Vietnam Pro',system-ui,sans-serif;background:var(--paper);color:var(--ink);font-size:14px}
+[hidden]{display:none!important}
+button,input{font:inherit}
+button{cursor:pointer;border:2px solid var(--ink);background:var(--ink);color:#fff;padding:11px 16px;font-weight:600}
+.ghost{background:#fff;color:var(--ink)}
+#login{min-height:100vh;display:grid;place-items:center;background:var(--ink);padding:16px}
+.card{background:#fff;width:min(380px,100%);padding:28px;border-radius:2px 28px;display:grid;gap:12px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.03em}
+input{padding:12px;border:2px solid var(--ink);width:100%}
+a.tg{text-align:center;color:var(--ink);border:2px dashed var(--ink);padding:10px;text-decoration:none}
+#msg{min-height:20px;color:var(--B)}
+header{display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:#fff;padding:10px 16px;position:sticky;top:0;z-index:2}
+header small{opacity:.7;display:block}
+main{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;padding:16px;align-items:start}
+#list{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);padding:8px}
+.row.on{border:3px solid var(--ink)}
+img{object-fit:cover;object-position:top;background:#eee;border-radius:50%}
+.row img{width:52px;height:52px}
+.dots{display:flex;gap:2px;margin-top:4px;flex-wrap:wrap}
+.d{width:11px;height:11px;border-radius:50%;display:inline-block}
+.P{background:var(--P)}.B{background:var(--B)}.T{background:var(--T)}
+.tP{color:var(--P)}.tB{color:var(--B)}.tT{color:var(--T)}
+.right{text-align:right}.right b{display:block;font-size:18px}
+#detail{display:grid;gap:14px;position:sticky;top:68px;max-height:calc(100vh - 80px);overflow:auto}
+.hero{display:flex;gap:16px;align-items:center;border:3px solid var(--ink);padding:14px;flex-wrap:wrap}
+.hero img{width:96px;height:96px}
+.call{margin-left:auto;font-size:38px;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);text-align:center}
+.stats div{padding:10px 4px}.stats b{display:block;font-size:22px}
+.road{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,26px);grid-auto-columns:26px;overflow-x:auto;border:1px solid var(--line);
+ background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/26px 26px,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/26px 26px}
+.road span{width:22px;height:22px;margin:2px;border-radius:50%;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.road.big span{background:#fff;border:4px solid}
+.road.big .P{border-color:var(--P)}.road.big .B{border-color:var(--B)}
+.road span.tie{box-shadow:0 0 0 2px var(--T)}
+table{width:100%;border-collapse:collapse;text-align:center}
+th,td{border-bottom:1px solid var(--line);padding:7px}
+.bu{color:var(--T);font-weight:800}.gay{color:var(--B);font-weight:800}
+.note{font-size:12px;color:#555;padding:0 16px 20px}
+@media(max-width:760px){main{grid-template-columns:1fr}#detail{position:static;max-height:none;order:-1}}
+</style>
+</head>
+<body>
+<section id="login">
+ <div class="card">
+  <h1>BCR Bhoazz1</h1>
+  <p>Nhập token để mở tất cả bàn.</p>
+  <input id="tk" type="password" placeholder="Token của bạn" autocomplete="off">
+  <button id="go">Xác thực và vào</button>
+  <p id="msg" role="status"></p>
+  <a class="tg" href="https://t.me/Bhoazz1" target="_blank" rel="noopener">Chưa có token? Nhắn Telegram @Bhoazz1</a>
+ </div>
+</section>
+<section id="app" hidden>
+ <header><div><b>BCR Bhoazz1</b><small id="st">Đang tải</small></div>
+  <div><button id="auto" class="ghost">Tự chọn: bật</button> <button id="out">Thoát</button></div></header>
+ <main><div id="list"></div><div id="detail"></div></main>
+ <p class="note">Tỉ lệ = bú / (bú + gãy), tính từ lúc mở trang trên máy này. Đây là thống kê quá khứ: baccarat là ngẫu nhiên, không dự đoán nào đảm bảo thắng ván sau.</p>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let token='',tables=[],db={},sel=null,auto=true,timer,session=0;
+try{db=JSON.parse(store.get('bcr_db'))||{}}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+async function load(t){
+ const c=new AbortController(),to=setTimeout(()=>c.abort(),70000);
+ try{
+  const r=await fetch('/api/bcr',{headers:{Authorization:'Bearer '+t},signal:c.signal,cache:'no-store'});
+  if(r.status==401||r.status==403)throw{auth:1};
+  if(!r.ok)throw Error('Máy chủ lỗi '+r.status);
+  const d=await r.json();
+  if(!Array.isArray(d))throw{auth:1};
+  return d;
+ }finally{clearTimeout(to)}
+}
+function track(t){
+ const s=db[t.ban]||(db[t.ban]={hist:[]});
+ const k=t.phien-s.phien;
+ if(s.pred&&k>0){
+  const kq=k<=t.cau.length?t.cau[t.cau.length-k]:null;
+  if(kq){
+   const main=s.pred[0],tie=s.pred.includes('TIE');
+   const res=kq==main||(tie&&kq=='T')?'bu':kq=='T'?'hoa':'gay';
+   s.hist.unshift({p:s.phien,d:s.pred,kq,res});s.hist.length=Math.min(s.hist.length,60);
+  }
+ }
+ s.phien=t.phien;s.pred=t.dudoan;
+}
+function stat(ban){
+ const h=(db[ban]||{hist:[]}).hist;
+ const w=h.filter(x=>x.res=='bu').length,l=h.filter(x=>x.res=='gay').length,n=w+l;
+ let score=0;
+ if(n>=5){const p=w/n,z=1.96;score=(p+z*z/2/n-z*Math.sqrt(p*(1-p)/n+z*z/4/n/n))/(1+z*z/n)}
+ return{w,l,n,score,pct:n?Math.round(w/n*100)+'%':'--',h};
+}
+const dots=c=>[...c].map(x=>`<i class="d ${'PBT'.includes(x)?x:''}"></i>`).join('');
+const bead=c=>[...c].map(x=>`<span class="${'PBT'.includes(x)?x:''}">${esc(x)}</span>`).join('');
+function bigRoad(c){
+ const used={},cells=[];let col=-1,r=0,x=0,y=0,last,prev;
+ for(const v of c){
+  if(v=='T'){if(prev)prev.tie=1;continue}
+  if(v!=last){col++;x=col;y=0}
+  else if(y<5&&!used[x+','+(y+1)])y++;
+  else x++;
+  last=v;used[x+','+y]=1;cells.push(prev={v,x,y});
+ }
+ return cells.map(o=>`<span class="${o.v}${o.tie?' tie':''}" style="grid-area:${o.y+1}/${o.x+1}"></span>`).join('');
+}
+const side=d=>d[0]=='P'?'tP':'tB';
+function render(){
+ const list=[...tables].sort((a,b)=>stat(b.ban).score-stat(a.ban).score||b.diem-a.diem);
+ if(auto&&list[0])sel=list[0].ban;
+ $('list').innerHTML=list.map(t=>{const s=stat(t.ban);return `<button class="row ${t.ban==sel?'on':''}" data-b="${esc(t.ban)}">
+  <img src="${esc(t.anh)}" alt="" referrerpolicy="no-referrer">
+  <div><b>Bàn ${esc(t.ban)}</b> ${esc(t.dealer)}<div class="dots">${dots(t.cau)}</div></div>
+  <div class="right"><b>${s.pct}</b><span class="${side(t.dudoan)}">${esc(t.dudoan)}</span></div></button>`}).join('');
+ const t=tables.find(x=>x.ban==sel);if(!t)return;
+ const s=stat(t.ban);
+ $('detail').innerHTML=`<div class="hero"><img src="${esc(t.anh)}" alt="Dealer ${esc(t.dealer)}" referrerpolicy="no-referrer">
+  <div><h1>Bàn ${esc(t.ban)}</h1>Dealer ${esc(t.dealer)}<br>Phiên ${esc(t.phien)}, cầu ${esc(t.loaicau)}, điểm API ${esc(t.diem)}</div>
+  <div class="call ${side(t.dudoan)}">${esc(t.dudoan)}</div></div>
+ <div class="stats"><div><b class="bu">${s.w}</b>Bú</div><div><b class="gay">${s.l}</b>Gãy</div><div><b>${s.pct}</b>Tỉ lệ</div><div><b>${s.n}</b>Số ván tính</div></div>
+ <h3>Bảng cầu hạt</h3><div class="road">${bead(t.cau)}</div>
+ <h3>Cầu lớn</h3><div class="road big">${bigRoad(t.cau)}</div>
+ <h3>Đối chiếu phiên</h3><table><tr><th>Phiên</th><th>Dự đoán</th><th>Kết quả</th><th>Đánh giá</th></tr>${s.h.map(x=>`<tr><td>${esc(x.p)}</td><td class="${side(x.d)}">${esc(x.d)}</td><td class="t${esc(x.kq)}">${esc(x.kq)}</td><td class="${x.res}">${{bu:'Bú',gay:'Gãy',hoa:'Hoà'}[x.res]}</td></tr>`).join('')||'<tr><td colspan="4">Chờ ván mới để đối chiếu</td></tr>'}</table>`;
+}
+function update(d){
+ tables=d;d.forEach(track);store.set('bcr_db',JSON.stringify(db));render();
+ $('st').textContent=d.length+' bàn, cập nhật '+new Date().toLocaleTimeString('vi-VN');
+}
+async function poll(id){
+ try{const d=await load(token);if(id!=session)return;update(d)}
+ catch(e){if(id!=session)return;if(e.auth)return logout('Token hết hạn hoặc không hợp lệ.');$('st').textContent='Mất kết nối, đang thử lại'}
+ timer=setTimeout(()=>poll(id),3000);
+}
+async function login(){
+ const t=$('tk').value.trim();if(!t)return $('msg').textContent='Bạn chưa nhập token.';
+ $('go').disabled=true;$('msg').textContent='Đang xác thực, máy chủ ngủ có thể mất khoảng 1 phút';
+ try{
+  const d=await load(t);token=t;store.set('bcr_tk',t);
+  $('login').hidden=true;$('app').hidden=false;$('msg').textContent='';
+  update(d);const id=++session;timer=setTimeout(()=>poll(id),3000);
+ }catch(e){$('msg').textContent=e.auth?'Token sai hoặc đã hết hạn.':'Không gọi được API. Thử lại sau ít phút.'}
+ $('go').disabled=false;
+}
+function logout(m){session++;clearTimeout(timer);store.set('bcr_tk','');$('tk').value='';$('app').hidden=true;$('login').hidden=false;$('msg').textContent=m||''}
+$('go').onclick=login;
+$('tk').onkeydown=e=>{if(e.key=='Enter')login()};
+$('out').onclick=()=>logout();
+$('auto').onclick=()=>{auto=!auto;$('auto').textContent='Tự chọn: '+(auto?'bật':'tắt');render()};
+$('list').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;sel=b.dataset.b;auto=false;$('auto').textContent='Tự chọn: tắt';render()};
+const saved=store.get('bcr_tk');if(saved){$('tk').value=saved;login()}
+</script>
+</body>
+</html>
